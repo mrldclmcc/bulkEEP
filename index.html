@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ILEEP Eligibility Checker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+  <style>
+    /* ── TOKENS ─────────────────────────────────────────────────── */
+    :root {
+      --bg:          #f7f7f5;
+      --bg-card:     #ffffff;
+      --bg-hover:    #f0f0ec;
+      --border:      #e2e2dc;
+      --border-strong: #c8c8c0;
+      --text-primary:  #0f0f0e;
+      --text-secondary:#6b6b65;
+      --text-muted:    #a8a8a0;
+      --blue:        #1a56db;
+      --blue-light:  #dbeafe;
+      --blue-dark:   #1241a8;
+      --orange:      #ea6c00;
+      --orange-light:#fff0e0;
+      --orange-dark: #c25500;
+      --green:       #16a34a;
+      --green-light: #dcfce7;
+      --red:         #dc2626;
+      --red-light:   #fee2e2;
+      --shadow-sm:   0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+      --shadow-md:   0 4px 12px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.04);
+      --shadow-lg:   0 12px 32px rgba(0,0,0,.10), 0 4px 8px rgba(0,0,0,.05);
+      --radius-sm:   6px;
+      --radius-md:   10px;
+      --radius-lg:   16px;
+      --transition:  .18s cubic-bezier(.4,0,.2,1);
+    }
+
+    [data-theme="dark"] {
+      --bg:          #0d0d0c;
+      --bg-card:     #1a1a18;
+      --bg-hover:    #242420;
+      --border:      #2a2a26;
+      --border-strong:#3a3a34;
+      --text-primary:  #f0f0ec;
+      --text-secondary:#8a8a82;
+      --text-muted:    #4a4a44;
+      --blue:        #3b82f6;
+      --blue-light:  #1e3a5f;
+      --blue-dark:   #60a5fa;
+      --orange:      #f97316;
+      --orange-light:#2d1a00;
+      --orange-dark: #fdba74;
+      --green:       #22c55e;
+      --green-light: #052e16;
+      --red:         #f87171;
+      --red-light:   #2d0a0a;
+      --shadow-sm:   0 1px 3px rgba(0,0,0,.3);
+      --shadow-md:   0 4px 12px rgba(0,0,0,.4);
+      --shadow-lg:   0 12px 32px rgba(0,0,0,.5);
+    }
+
+    /* ── RESET ──────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      transition: background var(--transition), color var(--transition);
+    }
+
+    /* ── LAYOUT ─────────────────────────────────────────────────── */
+    .page {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* ── HEADER ─────────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 40px 0 48px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 48px;
+      gap: 16px;
+    }
+
+    .header-left { flex: 1; }
+
+    .wordmark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .wordmark-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--orange);
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .wordmark-icon svg { width: 18px; height: 18px; fill: white; }
+
+    .wordmark-text {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    h1 {
+      font-size: clamp(22px, 4vw, 30px);
+      font-weight: 600;
+      letter-spacing: -.02em;
+      line-height: 1.2;
+      color: var(--text-primary);
+    }
+
+    .subtitle {
+      margin-top: 6px;
+      font-size: 14px;
+      color: var(--text-secondary);
+      font-weight: 300;
+      max-width: 420px;
+    }
+
+    /* ── THEME TOGGLE ───────────────────────────────────────────── */
+    .theme-toggle {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      flex-shrink: 0;
+    }
+
+    .theme-toggle:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+
+    .toggle-pill {
+      width: 28px;
+      height: 28px;
+      border-radius: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background var(--transition);
+    }
+
+    .toggle-pill.active { background: var(--blue); }
+    .toggle-pill svg { width: 14px; height: 14px; }
+    .toggle-pill.active svg { stroke: white; }
+    .toggle-pill:not(.active) svg { stroke: var(--text-muted); }
+
+    /* ── CARD ───────────────────────────────────────────────────── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow var(--transition);
+    }
+
+    /* ── UPLOAD ZONE ────────────────────────────────────────────── */
+    .upload-section { margin-bottom: 24px; }
+
+    .drop-zone {
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 52px 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color var(--transition), background var(--transition), transform .12s ease;
+      position: relative;
+      background: var(--bg-card);
+    }
+
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--blue);
+      background: var(--blue-light);
+    }
+
+    .drop-zone.drag-over { transform: scale(1.01); }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .drop-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 16px;
+      background: var(--bg-hover);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background var(--transition);
+    }
+
+    .drop-zone:hover .drop-icon,
+    .drop-zone.drag-over .drop-icon {
+      background: var(--blue);
+    }
+
+    .drop-zone:hover .drop-icon svg,
+    .drop-zone.drag-over .drop-icon svg { stroke: white; }
+
+    .drop-icon svg { width: 22px; height: 22px; stroke: var(--text-secondary); transition: stroke var(--transition); }
+
+    .drop-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .drop-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .drop-sub strong { color: var(--blue); font-weight: 500; }
+
+    /* ── CONFIG ROW ─────────────────────────────────────────────── */
+    .config-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-width: 180px;
+    }
+
+    label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    select, input[type="text"] {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      color: var(--text-primary);
+      width: 100%;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      appearance: none;
+    }
+
+    select:focus, input[type="text"]:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(26,86,219,.12);
+    }
+
+    .select-wrap { position: relative; }
+    .select-wrap::after {
+      content: '';
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 0; height: 0;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-top: 5px solid var(--text-secondary);
+      pointer-events: none;
+    }
+
+    /* ── BUTTON ─────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-radius: var(--radius-sm);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: all var(--transition);
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+    .btn-primary {
+      background: var(--blue);
+      color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--blue-dark);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active:not(:disabled) { transform: translateY(0); }
+
+    .btn-primary:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text-primary); }
+
+    .btn-orange {
+      background: var(--orange);
+      color: white;
+    }
+
+    .btn-orange:hover {
+      background: var(--orange-dark);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-1px);
+    }
+
+    /* ── DIVIDER ────────────────────────────────────────────────── */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 32px 0;
+    }
+
+    /* ── FILE LOADED STATE ──────────────────────────────────────── */
+    .file-loaded {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: 24px;
+    }
+
+    .file-loaded.visible { display: flex; }
+
+    .file-badge {
+      width: 36px; height: 36px;
+      background: var(--green-light);
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .file-badge svg { width: 16px; height: 16px; stroke: var(--green); }
+
+    .file-info { flex: 1; }
+    .file-name { font-size: 14px; font-weight: 500; }
+    .file-meta { font-size: 12px; color: var(--text-secondary); font-family: 'DM Mono', monospace; }
+
+    .btn-clear {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      padding: 4px;
+      border-radius: 4px;
+      transition: color var(--transition);
+      display: flex;
+    }
+
+    .btn-clear:hover { color: var(--red); }
+    .btn-clear svg { width: 16px; height: 16px; }
+
+    /* ── PROGRESS ───────────────────────────────────────────────── */
+    .progress-section {
+      display: none;
+      margin-bottom: 32px;
+    }
+
+    .progress-section.visible { display: block; }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .progress-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .progress-count {
+      font-size: 12px;
+      font-family: 'DM Mono', monospace;
+      color: var(--text-secondary);
+    }
+
+    .progress-track {
+      height: 4px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue), var(--orange));
+      border-radius: 99px;
+      width: 0%;
+      transition: width .3s ease;
+    }
+
+    .progress-status {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: 'DM Mono', monospace;
+      min-height: 18px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ── STATS ROW ──────────────────────────────────────────────── */
+    .stats-row {
+      display: none;
+      gap: 12px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .stats-row.visible { display: flex; }
+
+    .stat-card {
+      flex: 1;
+      min-width: 100px;
+      padding: 16px 20px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -.02em;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .stat-card.eligible .stat-value { color: var(--orange); }
+    .stat-card.not-eligible .stat-value { color: var(--text-secondary); }
+    .stat-card.total .stat-value { color: var(--blue); }
+    .stat-card.errors .stat-value { color: var(--red); }
+
+    /* ── TABLE ──────────────────────────────────────────────────── */
+    .table-section { display: none; }
+    .table-section.visible { display: block; }
+
+    .table-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .table-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .table-wrapper {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead tr {
+      background: var(--bg-hover);
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      padding: 10px 16px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background var(--transition);
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--bg-hover); }
+
+    tbody tr.row-new {
+      animation: rowIn .25s ease forwards;
+    }
+
+    @keyframes rowIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    td {
+      padding: 11px 16px;
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+
+    td.mono {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    td.address-cell {
+      max-width: 280px;
+    }
+
+    /* ── BADGE ──────────────────────────────────────────────────── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px 3px 7px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .03em;
+    }
+
+    .badge-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .badge-yes {
+      background: var(--orange-light);
+      color: var(--orange);
+    }
+
+    .badge-yes .badge-dot { background: var(--orange); }
+
+    .badge-no {
+      background: var(--bg-hover);
+      color: var(--text-secondary);
+    }
+
+    .badge-no .badge-dot { background: var(--text-muted); }
+
+    .badge-pending {
+      background: var(--blue-light);
+      color: var(--blue);
+    }
+
+    .badge-pending .badge-dot {
+      background: var(--blue);
+      animation: pulse 1s infinite;
+    }
+
+    .badge-error {
+      background: var(--red-light);
+      color: var(--red);
+    }
+
+    .badge-error .badge-dot { background: var(--red); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: .3; }
+    }
+
+    /* ── ACTION ROW ─────────────────────────────────────────────── */
+    .action-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 28px;
+    }
+
+    /* ── EMPTY STATE ────────────────────────────────────────────── */
+    .empty-state {
+      padding: 48px 32px;
+      text-align: center;
+    }
+
+    .empty-state svg {
+      width: 40px; height: 40px;
+      stroke: var(--text-muted);
+      margin: 0 auto 12px;
+      display: block;
+    }
+
+    .empty-label {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    /* ── TOAST ──────────────────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      background: var(--text-primary);
+      color: var(--bg);
+      padding: 12px 18px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      transform: translateY(12px);
+      opacity: 0;
+      transition: all .22s cubic-bezier(.34,1.56,.64,1);
+      pointer-events: none;
+      z-index: 999;
+      max-width: 300px;
+    }
+
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ── FOOTER ─────────────────────────────────────────────────── */
+    footer {
+      margin-top: 64px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .footer-text { font-size: 12px; color: var(--text-muted); }
+    .footer-text a { color: var(--blue); text-decoration: none; }
+    .footer-text a:hover { text-decoration: underline; }
+
+    /* ── RESPONSIVE ─────────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      header { padding: 28px 0 36px; flex-direction: column; }
+      .drop-zone { padding: 36px 20px; }
+      .config-row { flex-direction: column; }
+      .field-group { min-width: unset; }
+      .stats-row { gap: 8px; }
+      .stat-card { padding: 12px 14px; }
+      .stat-value { font-size: 22px; }
+      .toast { right: 16px; bottom: 16px; left: 16px; max-width: unset; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-left">
+      <div class="wordmark">
+        <div class="wordmark-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+        </div>
+        <span class="wordmark-text">ILEEP</span>
+      </div>
+      <h1>Eligibility Checker</h1>
+      <p class="subtitle">Upload a CSV of Illinois addresses to determine ILEEP Environmental Justice community eligibility.</p>
+    </div>
+
+    <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
+      <div class="toggle-pill active" id="lightPill">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+          <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+      </div>
+      <div class="toggle-pill" id="darkPill">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </div>
+    </button>
+  </header>
+
+  <!-- STEP 1: UPLOAD -->
+  <div class="upload-section" id="uploadSection">
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".csv" />
+      <div class="drop-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+      </div>
+      <p class="drop-title">Drop your CSV here</p>
+      <p class="drop-sub">or <strong>click to browse</strong> &nbsp;·&nbsp; .csv files only</p>
+    </div>
+  </div>
+
+  <!-- FILE LOADED INDICATOR -->
+  <div class="file-loaded" id="fileLoaded">
+    <div class="file-badge">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12"/>
+      </svg>
+    </div>
+    <div class="file-info">
+      <div class="file-name" id="fileName">—</div>
+      <div class="file-meta" id="fileMeta">—</div>
+    </div>
+    <button class="btn-clear" id="clearBtn" title="Remove file">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- COLUMN CONFIG + RUN -->
+  <div id="configSection" style="display:none;">
+    <div class="config-row">
+      <div class="field-group">
+        <label for="columnSelect">Address Column</label>
+        <div class="select-wrap">
+          <select id="columnSelect"></select>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="runBtn" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>
+        Check Eligibility
+      </button>
+    </div>
+  </div>
+
+  <div class="divider" id="divider" style="display:none;"></div>
+
+  <!-- PROGRESS -->
+  <div class="progress-section" id="progressSection">
+    <div class="progress-header">
+      <span class="progress-label">Processing addresses…</span>
+      <span class="progress-count" id="progressCount">0 / 0</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="progress-status" id="progressStatus">Initializing…</div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-card total">
+      <div class="stat-value" id="statTotal">0</div>
+      <div class="stat-label">Total</div>
+    </div>
+    <div class="stat-card eligible">
+      <div class="stat-value" id="statEligible">0</div>
+      <div class="stat-label">Eligible</div>
+    </div>
+    <div class="stat-card not-eligible">
+      <div class="stat-value" id="statNo">0</div>
+      <div class="stat-label">Not Eligible</div>
+    </div>
+    <div class="stat-card errors">
+      <div class="stat-value" id="statErrors">0</div>
+      <div class="stat-label">Errors</div>
+    </div>
+  </div>
+
+  <!-- RESULTS TABLE -->
+  <div class="table-section" id="tableSection">
+    <div class="table-header-row">
+      <span class="table-title">Results</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-ghost" id="cancelBtn" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;">
+            <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/>
+          </svg>
+          Cancel
+        </button>
+        <button class="btn btn-orange" id="downloadBtn" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Download CSV
+        </button>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table id="resultsTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Address</th>
+            <th>Status</th>
+            <th>Coordinates</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody">
+          <tr>
+            <td colspan="4">
+              <div class="empty-state">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <p class="empty-label">Results will appear here as addresses are processed</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="page" style="width:100%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:0;padding-bottom:0;margin-top:0;">
+    <span class="footer-text">ILEEP Eligibility Checker &nbsp;·&nbsp; Illinois Environmental Justice</span>
+    <span class="footer-text">Geocoding by <a href="https://www.arcgis.com" target="_blank">ArcGIS</a></span>
+  </div>
+</footer>
+
+<script>
+// ── CONSTANTS ────────────────────────────────────────────────────────────────
+const GEOCODE_URL   = 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates';
+const ELIGIBILITY_URL = 'https://services5.arcgis.com/0JZBOQZwAJvlvClt/arcgis/rest/services/R3_23_24_EJ_23_Union_Dissolve/FeatureServer/0/query';
+const IL_EXTENT     = '{"xmin":-10252345,"ymin":4428330,"xmax":-9623238,"ymax":5246145,"spatialReference":{"wkid":102100}}';
+const BATCH_SIZE    = 5; // concurrent requests
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let parsedData   = [];
+let headers      = [];
+let results      = [];
+let running      = false;
+let cancelled    = false;
+let originalFilename = '';
+
+// ── DOM REFS ─────────────────────────────────────────────────────────────────
+const dropZone       = document.getElementById('dropZone');
+const fileInput      = document.getElementById('fileInput');
+const fileLoaded     = document.getElementById('fileLoaded');
+const fileName       = document.getElementById('fileName');
+const fileMeta       = document.getElementById('fileMeta');
+const clearBtn       = document.getElementById('clearBtn');
+const configSection  = document.getElementById('configSection');
+const columnSelect   = document.getElementById('columnSelect');
+const runBtn         = document.getElementById('runBtn');
+const divider        = document.getElementById('divider');
+const progressSection= document.getElementById('progressSection');
+const progressBar    = document.getElementById('progressBar');
+const progressCount  = document.getElementById('progressCount');
+const progressStatus = document.getElementById('progressStatus');
+const statsRow       = document.getElementById('statsRow');
+const statTotal      = document.getElementById('statTotal');
+const statEligible   = document.getElementById('statEligible');
+const statNo         = document.getElementById('statNo');
+const statErrors     = document.getElementById('statErrors');
+const tableSection   = document.getElementById('tableSection');
+const resultsBody    = document.getElementById('resultsBody');
+const cancelBtn      = document.getElementById('cancelBtn');
+const downloadBtn    = document.getElementById('downloadBtn');
+const toast          = document.getElementById('toast');
+const themeToggle    = document.getElementById('themeToggle');
+const lightPill      = document.getElementById('lightPill');
+const darkPill       = document.getElementById('darkPill');
+
+// ── THEME ────────────────────────────────────────────────────────────────────
+const savedTheme = localStorage.getItem('theme') || 'light';
+document.documentElement.setAttribute('data-theme', savedTheme);
+updateThemePills(savedTheme);
+
+themeToggle.addEventListener('click', () => {
+  const current = document.documentElement.getAttribute('data-theme');
+  const next = current === 'light' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  updateThemePills(next);
+});
+
+function updateThemePills(theme) {
+  if (theme === 'dark') {
+    lightPill.classList.remove('active');
+    darkPill.classList.add('active');
+  } else {
+    lightPill.classList.add('active');
+    darkPill.classList.remove('active');
+  }
+}
+
+// ── DRAG & DROP ───────────────────────────────────────────────────────────────
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+clearBtn.addEventListener('click', resetAll);
+
+// ── FILE HANDLING ────────────────────────────────────────────────────────────
+function handleFile(file) {
+  if (!file.name.endsWith('.csv')) {
+    showToast('Please upload a .csv file');
+    return;
+  }
+  originalFilename = file.name.replace('.csv', '');
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    complete: (res) => {
+      if (!res.data.length) { showToast('CSV appears to be empty'); return; }
+      parsedData = res.data;
+      headers = res.meta.fields || [];
+
+      // UI
+      dropZone.style.display = 'none';
+      fileLoaded.classList.add('visible');
+      fileName.textContent = file.name;
+      fileMeta.textContent = `${parsedData.length} rows · ${headers.length} columns`;
+
+      // Populate column select
+      columnSelect.innerHTML = '';
+      headers.forEach(h => {
+        const opt = document.createElement('option');
+        opt.value = h; opt.textContent = h;
+        if (h.toLowerCase().includes('address')) opt.selected = true;
+        columnSelect.appendChild(opt);
+      });
+
+      configSection.style.display = 'block';
+      divider.style.display = 'block';
+      runBtn.disabled = false;
+
+      // Show empty table
+      tableSection.classList.add('visible');
+      statsRow.classList.add('visible');
+    },
+    error: () => showToast('Could not parse CSV. Is it valid?')
+  });
+}
+
+function resetAll() {
+  if (running) { cancelled = true; }
+  parsedData = []; headers = []; results = [];
+  running = false; cancelled = false;
+  originalFilename = '';
+
+  dropZone.style.display = '';
+  fileLoaded.classList.remove('visible');
+  configSection.style.display = 'none';
+  divider.style.display = 'none';
+  progressSection.classList.remove('visible');
+  statsRow.classList.remove('visible');
+  tableSection.classList.remove('visible');
+  cancelBtn.style.display = 'none';
+  downloadBtn.style.display = 'none';
+  runBtn.disabled = true;
+  runBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg> Check Eligibility`;
+  fileInput.value = '';
+  resultsBody.innerHTML = `<tr><td colspan="4"><div class="empty-state">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <p class="empty-label">Results will appear here as addresses are processed</p></div></td></tr>`;
+  updateStats(0, 0, 0, 0);
+}
+
+// ── RUN ──────────────────────────────────────────────────────────────────────
+runBtn.addEventListener('click', startProcessing);
+cancelBtn.addEventListener('click', () => { cancelled = true; });
+
+async function startProcessing() {
+  if (running) return;
+  running = true; cancelled = false;
+  results = new Array(parsedData.length).fill(null);
+
+  const col = columnSelect.value;
+  const total = parsedData.length;
+
+  // Reset table
+  resultsBody.innerHTML = '';
+  parsedData.forEach((_, i) => {
+    resultsBody.appendChild(buildRow(i, parsedData[i][col] || '—', 'pending', null, null));
+  });
+
+  // UI state
+  progressSection.classList.add('visible');
+  cancelBtn.style.display = 'inline-flex';
+  downloadBtn.style.display = 'none';
+  runBtn.disabled = true;
+  runBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation:spin 1s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> Processing…`;
+
+  let completed = 0;
+  let countYes = 0, countNo = 0, countErr = 0;
+
+  // Process in batches
+  for (let start = 0; start < total; start += BATCH_SIZE) {
+    if (cancelled) break;
+    const batch = [];
+    for (let i = start; i < Math.min(start + BATCH_SIZE, total); i++) {
+      batch.push(i);
+    }
+
+    await Promise.all(batch.map(async (i) => {
+      if (cancelled) return;
+      const address = parsedData[i][col];
+      updateRowStatus(i, 'pending');
+      setProgressStatus(`Geocoding: ${address || '(empty)'}`);
+
+      const [x, y] = await geocode(address);
+      if (cancelled) return;
+
+      let status;
+      if (x === null) {
+        status = 'error';
+        countErr++;
+      } else {
+        const eligible = await checkEligibility(x, y);
+        if (cancelled) return;
+        if (eligible === true)  { status = 'yes'; countYes++; }
+        else if (eligible === false) { status = 'no';  countNo++;  }
+        else { status = 'error'; countErr++; }
+      }
+
+      results[i] = { ...parsedData[i], x, y, Eligible_Community: statusLabel(status) };
+      updateRowStatus(i, status, x, y);
+      completed++;
+      setProgress(completed, total);
+      updateStats(total, countYes, countNo, countErr);
+    }));
+  }
+
+  // Done
+  running = false;
+  cancelBtn.style.display = 'none';
+  runBtn.disabled = false;
+  runBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg> Check Eligibility`;
+
+  if (cancelled) {
+    progressStatus.textContent = 'Cancelled.';
+    showToast('Processing cancelled');
+  } else {
+    progressStatus.textContent = `Done — ${total} addresses processed`;
+    downloadBtn.style.display = 'inline-flex';
+    showToast(`✓ Complete — ${countYes} eligible, ${countNo} not eligible`);
+  }
+}
+
+function statusLabel(s) {
+  if (s === 'yes') return 'Yes';
+  if (s === 'no')  return 'No';
+  return 'Error';
+}
+
+// ── GEOCODE ──────────────────────────────────────────────────────────────────
+async function geocode(address) {
+  if (!address) return [null, null];
+  const params = new URLSearchParams({
+    SingleLine: `${address}, Illinois, USA`,
+    f: 'json',
+    maxLocations: 1,
+    outFields: '*',
+    outSR: '102100',
+    searchExtent: IL_EXTENT
+  });
+  try {
+    const res = await fetch(`${GEOCODE_URL}?${params}`);
+    const data = await res.json();
+    const candidates = data.candidates || [];
+    if (candidates.length) {
+      const { x, y } = candidates[0].location;
+      return [x, y];
+    }
+  } catch (e) { /* fall through */ }
+  return [null, null];
+}
+
+// ── ELIGIBILITY ──────────────────────────────────────────────────────────────
+async function checkEligibility(x, y) {
+  const params = new URLSearchParams({
+    f: 'json',
+    geometry: `${x},${y}`,
+    geometryType: 'esriGeometryPoint',
+    spatialRel: 'esriSpatialRelIntersects',
+    defaultSR: '102100',
+    where: '1=1',
+    outFields: '*',
+    resultRecordCount: 500,
+    returnGeometry: 'false'
+  });
+  try {
+    const res = await fetch(`${ELIGIBILITY_URL}?${params}`);
+    const data = await res.json();
+    if (data.error) return null;
+    return (data.features || []).length > 0;
+  } catch (e) { return null; }
+}
+
+// ── TABLE HELPERS ─────────────────────────────────────────────────────────────
+function buildRow(i, address, status, x, y) {
+  const tr = document.createElement('tr');
+  tr.id = `row-${i}`;
+  tr.className = 'row-new';
+  tr.innerHTML = rowHTML(i, address, status, x, y);
+  return tr;
+}
+
+function updateRowStatus(i, status, x, y) {
+  const tr = document.getElementById(`row-${i}`);
+  if (!tr) return;
+  const address = parsedData[i][columnSelect.value] || '—';
+  tr.innerHTML = rowHTML(i, address, status, x, y);
+}
+
+function rowHTML(i, address, status, x, y) {
+  const badge = makeBadge(status);
+  const coords = (x !== null && x !== undefined)
+    ? `${Number(x).toFixed(0)}, ${Number(y).toFixed(0)}`
+    : '—';
+  return `
+    <td style="color:var(--text-muted);font-family:'DM Mono',monospace;font-size:11px;">${i + 1}</td>
+    <td class="address-cell">${escHtml(address)}</td>
+    <td>${badge}</td>
+    <td class="mono">${coords}</td>
+  `;
+}
+
+function makeBadge(status) {
+  const map = {
+    yes:     ['badge-yes',     'Eligible'],
+    no:      ['badge-no',      'Not Eligible'],
+    pending: ['badge-pending', 'Checking…'],
+    error:   ['badge-error',   'Error'],
+  };
+  const [cls, label] = map[status] || map.error;
+  return `<span class="badge ${cls}"><span class="badge-dot"></span>${label}</span>`;
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── PROGRESS ──────────────────────────────────────────────────────────────────
+function setProgress(done, total) {
+  const pct = total ? (done / total) * 100 : 0;
+  progressBar.style.width = pct + '%';
+  progressCount.textContent = `${done} / ${total}`;
+}
+
+function setProgressStatus(msg) {
+  progressStatus.textContent = msg;
+}
+
+// ── STATS ─────────────────────────────────────────────────────────────────────
+function updateStats(total, yes, no, err) {
+  statTotal.textContent   = total;
+  statEligible.textContent = yes;
+  statNo.textContent      = no;
+  statErrors.textContent  = err;
+}
+
+// ── DOWNLOAD ──────────────────────────────────────────────────────────────────
+downloadBtn.addEventListener('click', () => {
+  const col = columnSelect.value;
+  const rows = parsedData.map((row, i) => {
+    const r = results[i];
+    if (!r) return { ...row, x: '', y: '', Eligible_Community: 'Not processed' };
+    return r;
+  });
+  const csv = Papa.unparse(rows);
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = `${originalFilename}_eligibility_results.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Download started');
+});
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+}
+
+// ── SPIN KEYFRAME ─────────────────────────────────────────────────────────────
+const style = document.createElement('style');
+style.textContent = `@keyframes spin { to { transform: rotate(360deg); } }`;
+document.head.appendChild(style);
+</script>
+</body>
+</html>
